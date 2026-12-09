@@ -230,18 +230,21 @@ pub async fn edit(
                 .create_token(&new_node, db, &target_user, permissions, &new_voice_channel)
                 .await?;
 
-            voice_client
-                .remove_user(&old_node, &target_user.id, &channel)
-                .await?;
-
+            // Tell their client where to go first, then take them out of the old room,
+            // so they switch over instead of being dropped from voice
             EventV1::UserMoveVoiceChannel {
                 node: new_node,
-                from: channel,
+                from: channel.clone(),
                 to: new_voice_channel.id().to_string(),
                 token,
             }
             .private(target_user.id.clone())
             .await;
+
+            async_std::task::sleep(std::time::Duration::from_millis(1500)).await;
+            let _ = voice_client
+                .remove_user(&old_node, &target_user.id, &channel)
+                .await;
         };
     } else if can_publish.is_some() || can_receive.is_some() || remove.contains(FieldsMember::CanPublish) || remove.contains(FieldsMember::CanReceive) {
         if let Some(channel) = get_user_voice_channel_in_server(&target_user.id, &server.id).await?
