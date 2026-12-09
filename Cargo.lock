@@ -1128,6 +1128,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "backplane"
+version = "0.1.0"
+source = "git+https://github.com/Gangio-App/Backplane?rev=38023acf1354c8c9fd9468e7f8eb5e4ca8d05f19#38023acf1354c8c9fd9468e7f8eb5e4ca8d05f19"
+dependencies = [
+ "async-channel 2.5.0",
+ "fred",
+ "futures",
+ "log",
+ "tokio 1.49.0",
+]
+
+[[package]]
 name = "backtrace"
 version = "0.3.75"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6842,6 +6854,7 @@ dependencies = [
  "async-std",
  "async-tungstenite",
  "authifier",
+ "backplane",
  "bincode",
  "fred",
  "futures",
@@ -6914,6 +6927,7 @@ dependencies = [
  "async-trait",
  "authifier",
  "axum",
+ "backplane",
  "base64 0.21.7",
  "bson",
  "deadqueue",

@@ -10,6 +10,7 @@ pub mod config;
 pub mod events;
 
 mod database;
+mod hub;
 mod websocket;
 
 #[async_std::main]
@@ -17,6 +18,7 @@ async fn main() {
     // Configure requirements for Bonfire.
     revolt_config::configure!(events);
     database::connect().await;
+    hub::connect().await;
 
     // Clean up the current region information.
     let no_clear_region = env::var("NO_CLEAR_PRESENCE").unwrap_or_else(|_| "0".into()) == "1";

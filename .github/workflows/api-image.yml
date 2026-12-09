@@ -1,4 +1,4 @@
-name: Build Gangio API image
+name: Build Gangio API and events images
 
 on:
   push:
@@ -34,3 +34,28 @@ jobs:
             ghcr.io/gangio-app/api:${{ github.sha }}
           cache-from: type=gha,scope=api
           cache-to: type=gha,scope=api,mode=max
+
+  events:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.gangio-events
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/gangio-app/events:gangio
+            ghcr.io/gangio-app/events:${{ github.sha }}
+          cache-from: type=gha,scope=events
+          cache-to: type=gha,scope=events,mode=max

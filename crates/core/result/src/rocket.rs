@@ -96,6 +96,7 @@ impl<'r> Responder<'r, 'static> for Error {
             ErrorType::ImageProcessingFailed => Status::InternalServerError,
             ErrorType::NoEmbedData => Status::BadRequest,
             ErrorType::VosoUnavailable => Status::BadRequest,
+            ErrorType::Busy => Status::ServiceUnavailable,
         };
 
         // Serialize the error data structure into JSON.

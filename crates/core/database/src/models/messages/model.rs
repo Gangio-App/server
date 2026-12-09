@@ -24,6 +24,14 @@ use crate::{
 #[cfg(feature = "tasks")]
 use crate::tasks::{self, ack::AckEvent};
 
+/// At most this many message-history reads run at once per API process;
+/// past that the API answers 503 immediately instead of queueing.
+static HISTORY_LIMIT: backplane::Limiter = backplane::Limiter::new("message-history", 512);
+
+/// Concurrent identical history reads share one database query.
+static HISTORY_READS: once_cell::sync::Lazy<backplane::Coalescer<String, Result<Vec<Message>>>> =
+    once_cell::sync::Lazy::new(backplane::Coalescer::new);
+
 auto_derived_partial!(
     /// Message
     pub struct Message {
@@ -804,9 +812,19 @@ impl Message {
         include_users: Option<bool>,
         server_id: Option<&str>,
     ) -> Result<BulkMessageResponse> {
-        let messages: Vec<v0::Message> = db
-            .fetch_messages(query)
-            .await?
+        // Back-pressure: refuse at once instead of queueing into timeouts (Backplane limiter).
+        let Some(_permit) = HISTORY_LIMIT.try_acquire() else {
+            return Err(create_error!(Busy));
+        };
+
+        // Identical reads in flight at the same moment share one query (Backplane coalescer).
+        let key = format!("{query:?}");
+        let db_owned = db.clone();
+        let fetched = HISTORY_READS
+            .run(key, move || async move { db_owned.fetch_messages(query).await })
+            .await?;
+
+        let messages: Vec<v0::Message> = fetched
             .into_iter()
             .map(|msg| msg.into_model(None, None))
             .collect();

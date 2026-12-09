@@ -1,0 +1,18 @@
+# Gangio build of the events gateway (revolt-bonfire) with the Backplane fan-out hub.
+FROM rust:1.92.0-slim-bookworm AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends make pkg-config libssl-dev git && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/src/target \
+    cargo build --locked --release -p revolt-bonfire && cp target/release/revolt-bonfire /revolt-bonfire
+
+FROM debian:12 AS debian
+
+FROM gcr.io/distroless/cc-debian12:nonroot
+COPY --from=builder /revolt-bonfire ./
+COPY --from=debian /usr/bin/uname /usr/bin/uname
+EXPOSE 14703
+USER nonroot
+CMD ["./revolt-bonfire"]

@@ -156,6 +156,8 @@ pub enum ErrorType {
     DuplicateNonce,
     NotFound,
     NoEffect,
+    /// The server is under heavy load for this resource; retry shortly
+    Busy,
     FailedValidation {
         error: String,
     },

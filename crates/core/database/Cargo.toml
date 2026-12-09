@@ -36,6 +36,7 @@ revolt-config = { version = "0.11.1", path = "../config", features = [
     "report-macros",
 ] }
 revolt-result = { version = "0.11.1", path = "../result" }
+backplane = { git = "https://github.com/Gangio-App/Backplane", rev = "38023acf1354c8c9fd9468e7f8eb5e4ca8d05f19", default-features = false }
 revolt-models = { version = "0.11.1", path = "../models", features = [
     "validator",
 ] }
