@@ -270,7 +270,8 @@ pub async fn edit(
         {
             let node = channel_node(&channel).await?;
 
-            voice_client.remove_user(&node, &user.id, &channel).await?;
+            // remove the member being edited (not whoever made the request)
+            voice_client.remove_user(&node, &target_user.id, &channel).await?;
         };
     }
 
