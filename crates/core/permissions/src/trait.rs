@@ -24,9 +24,7 @@ pub trait PermissionQuery {
 
     /// Gangio: does the currently selected user accept DMs from people they share a server with?
     /// (They can turn this off to allow friends only.)
-    async fn user_accepts_mutual_dms(&mut self) -> bool {
-        true
-    }
+    async fn user_accepts_mutual_dms(&mut self) -> bool;
 
     // * For calculating server permission
 

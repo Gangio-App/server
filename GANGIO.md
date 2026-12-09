@@ -11,5 +11,8 @@ the other services still use the upstream images.
   (set by Gangio's admin service).
   See `crates/core/permissions/src/impl.rs` and `crates/core/database/src/util/permissions.rs`.
 
+- **Data messages in calls.** Call tokens allow data messages for everyone, because the
+  client's end-to-end encryption exchanges keys over them (`crates/core/database/src/voice/`).
+
 ## Image
 `ghcr.io/gangio-app/api:gangio`, built by `.github/workflows/api-image.yml` on every push to `gangio`.

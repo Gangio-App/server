@@ -40,6 +40,13 @@ async fn validate_user_permissions() {
             false
         }
 
+        async fn user_accepts_mutual_dms(&mut self) -> bool {
+
+            true
+
+        }
+
+
         async fn have_mutual_connection(&mut self) -> bool {
             false
         }
@@ -136,6 +143,13 @@ async fn validate_group_permissions() {
         async fn user_is_bot(&mut self) -> bool {
             unreachable!()
         }
+
+        async fn user_accepts_mutual_dms(&mut self) -> bool {
+
+            true
+
+        }
+
 
         async fn have_mutual_connection(&mut self) -> bool {
             unreachable!()
@@ -241,6 +255,13 @@ async fn validate_server_permissions() {
             unreachable!()
         }
 
+        async fn user_accepts_mutual_dms(&mut self) -> bool {
+
+            true
+
+        }
+
+
         async fn have_mutual_connection(&mut self) -> bool {
             unreachable!()
         }
@@ -345,6 +366,13 @@ async fn validate_timed_out_member() {
         async fn user_is_bot(&mut self) -> bool {
             unreachable!()
         }
+
+        async fn user_accepts_mutual_dms(&mut self) -> bool {
+
+            true
+
+        }
+
 
         async fn have_mutual_connection(&mut self) -> bool {
             unreachable!()

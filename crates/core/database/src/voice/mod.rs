@@ -499,7 +499,8 @@ pub async fn sync_user_voice_permissions(
                 ParticipantPermission {
                     can_subscribe: can_listen,
                     can_publish: can_speak,
-                    can_publish_data: can_speak,
+                    // Gangio: keep data on for everyone (E2EE key exchange)
+                    can_publish_data: true,
                     ..Default::default()
                 },
             )
