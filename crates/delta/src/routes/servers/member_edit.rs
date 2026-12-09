@@ -7,7 +7,7 @@ use revolt_database::{
         reference::Reference,
     },
     voice::{
-        get_channel_node, get_user_voice_channel_in_server, set_channel_node,
+        channel_node, get_channel_node, get_user_voice_channel_in_server, set_channel_node,
         set_user_moved_from_voice, set_user_moved_to_voice, sync_user_voice_permissions,
         VoiceClient,
     },
@@ -207,7 +207,7 @@ pub async fn edit(
     if let Some(new_voice_channel) = new_voice_channel {
         if let Some(channel) = get_user_voice_channel_in_server(&target_user.id, &server.id).await?
         {
-            let old_node = get_channel_node(&channel).await?.unwrap();
+            let old_node = channel_node(&channel).await?;
 
             let new_node = match get_channel_node(new_voice_channel.id()).await? {
                 Some(node) => node,
@@ -249,7 +249,7 @@ pub async fn edit(
     } else if can_publish.is_some() || can_receive.is_some() || remove.contains(FieldsMember::CanPublish) || remove.contains(FieldsMember::CanReceive) {
         if let Some(channel) = get_user_voice_channel_in_server(&target_user.id, &server.id).await?
         {
-            let node = get_channel_node(&channel).await?.unwrap();
+            let node = channel_node(&channel).await?;
             let channel = Reference::from_unchecked(&channel).as_channel(db).await?;
 
             sync_user_voice_permissions(
@@ -268,7 +268,7 @@ pub async fn edit(
     if remove.contains(&FieldsMember::VoiceChannel) {
         if let Some(channel) = get_user_voice_channel_in_server(&target_user.id, &server.id).await?
         {
-            let node = get_channel_node(&channel).await?.unwrap();
+            let node = channel_node(&channel).await?;
 
             voice_client.remove_user(&node, &user.id, &channel).await?;
         };

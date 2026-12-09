@@ -59,6 +59,22 @@ pub async fn get_channel_node(channel: &str) -> Result<Option<String>> {
         .to_internal_error()
 }
 
+/// Node a channel's room lives on. Falls back to the first configured node when
+/// none was recorded (rooms started before join_call stored it).
+pub async fn channel_node(channel: &str) -> Result<String> {
+    if let Some(node) = get_channel_node(channel).await? {
+        return Ok(node);
+    }
+
+    let config = revolt_config::config().await;
+    let mut nodes: Vec<&String> = config.hosts.livekit.keys().collect();
+    nodes.sort();
+    nodes
+        .first()
+        .map(|node| node.to_string())
+        .ok_or_else(|| create_error!(UnknownNode))
+}
+
 pub async fn get_user_voice_channels(user_id: &str) -> Result<Vec<String>> {
     get_connection()
         .await?
@@ -491,7 +507,8 @@ pub async fn sync_user_voice_permissions(
 
         update_voice_state(channel_id, server_id, &user.id, &update_event).await?;
 
-        voice_client
+        // a stale voice state (user already gone from the room) must not fail the caller
+        let _ = voice_client
             .update_permissions(
                 node,
                 user,
@@ -504,7 +521,7 @@ pub async fn sync_user_voice_permissions(
                     ..Default::default()
                 },
             )
-            .await?;
+            .await;
 
         if update_event != before {
             EventV1::UserVoiceStateUpdate {
@@ -590,9 +607,9 @@ pub async fn remove_user_from_voice_channel(db: &Database, voice_client: &VoiceC
 
 pub async fn delete_voice_channel(voice_client: &VoiceClient, channel_id: &str, server_id: Option<&str>) -> Result<()> {
     if let Some(users) = get_voice_channel_members(channel_id).await? {
-        let node = get_channel_node(channel_id).await?.unwrap();
+        let node = channel_node(channel_id).await?;
 
-        voice_client.delete_room(&node, channel_id).await?;
+        let _ = voice_client.delete_room(&node, channel_id).await;
 
         delete_channel_voice_state(channel_id, server_id, &users).await?;
     };

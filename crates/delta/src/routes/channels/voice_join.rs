@@ -2,7 +2,7 @@ use revolt_config::config;
 use revolt_database::{
     util::{permissions::perms, reference::Reference},
     voice::{
-        delete_voice_state, get_channel_node, get_user_voice_channels, get_voice_channel_members,
+        delete_voice_state, get_channel_node, set_channel_node, get_user_voice_channels, get_voice_channel_members,
         raise_if_in_voice, set_call_notification_recipients, VoiceClient,
     },
     Database, User,
@@ -59,13 +59,16 @@ pub async fn call(
         return Err(create_error!(CannotJoinCall));
     }
 
-    let existing_node = get_channel_node(channel.id()).await?;
+    let config = config().await;
+
+    // ignore a recorded node that's no longer configured
+    let existing_node = get_channel_node(channel.id())
+        .await?
+        .filter(|node| config.hosts.livekit.contains_key(node));
 
     let node = existing_node
         .or(node)
         .ok_or_else(|| create_error!(UnknownNode))?;
-
-    let config = config().await;
 
     let node_host = config
         .hosts
@@ -99,6 +102,9 @@ pub async fn call(
         .await?;
 
     let room = voice_client.create_room(&node, &channel).await?;
+
+    // remember where this room lives (moves and permission syncs look it up)
+    set_channel_node(channel.id(), &node).await?;
 
     log::debug!("Created room {}", room.name);
 
