@@ -1,6 +1,6 @@
 use revolt_database::{
     util::{permissions::DatabasePermissionQuery, reference::Reference},
-    Database, User,
+    Database, RelationshipStatus, User,
 };
 use revolt_models::v0;
 use revolt_permissions::{calculate_user_permissions, UserPermission};
@@ -29,6 +29,19 @@ pub async fn profile(
     calculate_user_permissions(&mut query)
         .await
         .throw_if_lacking_user_permission(UserPermission::ViewProfile)?;
+
+    // Gangio: private profiles (users.flags bits set from the web client's privacy settings).
+    // Bio and banner stay hidden from people who aren't allowed to see them.
+    const PROFILE_FRIENDS_ONLY: i32 = 1 << 16;
+    const PROFILE_ONLY_ME: i32 = 1 << 17;
+    let flags = target.flags.unwrap_or_default();
+    let hidden = !user.privileged
+        && (flags & PROFILE_ONLY_ME != 0
+            || (flags & PROFILE_FRIENDS_ONLY != 0
+                && user.relationship_with(&target.id) != RelationshipStatus::Friend));
+    if hidden {
+        return Ok(Json(Default::default()));
+    }
 
     Ok(Json(target.profile.map(Into::into).unwrap_or_default()))
 }
