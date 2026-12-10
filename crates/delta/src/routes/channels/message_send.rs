@@ -3,7 +3,7 @@ use revolt_database::util::permissions::DatabasePermissionQuery;
 use revolt_database::{
     util::idempotency::IdempotencyKey, util::reference::Reference, Database, User,
 };
-use revolt_database::{Interactions, Message, AMQP};
+use revolt_database::{Channel, Interactions, Message, AMQP};
 use revolt_models::v0;
 use revolt_permissions::PermissionQuery;
 use revolt_permissions::{calculate_channel_permissions, ChannelPermission};
@@ -37,6 +37,17 @@ pub async fn message_send(
     let mut query = DatabasePermissionQuery::new(db, &user).channel(&channel);
     let permissions = calculate_channel_permissions(&mut query).await;
     permissions.throw_if_lacking_channel_permission(ChannelPermission::SendMessage)?;
+
+    // Gangio: the official account's DMs are announcements only, nobody replies there
+    if let Channel::DirectMessage { recipients, .. } = &channel {
+        let official = std::env::var("GANGIO_OFFICIAL_ID")
+            .unwrap_or_else(|_| "01M9AS91MM8RV0Y6VD9SNDQC4B".to_string());
+        if user.id != official && recipients.iter().any(|id| id == &official) {
+            return Err(create_error!(MissingPermission {
+                permission: ChannelPermission::SendMessage.to_string()
+            }));
+        }
+    }
 
     // Verify permissions for masquerade
     if let Some(masq) = &data.masquerade {
