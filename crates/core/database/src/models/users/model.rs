@@ -532,6 +532,27 @@ impl User {
                 .await
             }
             RelationshipStatus::None => {
+                // Gangio: the target decides who can send them friend requests
+                // (users.flags bits, written by the web client's privacy settings)
+                const FR_LIMITED: i32 = 1 << 13; // "Everyone" is switched off
+                const FR_FRIENDS_OF_FRIENDS: i32 = 1 << 14;
+                const FR_SERVER_MEMBERS: i32 = 1 << 15;
+                let flags = target.flags.unwrap_or_default();
+                if flags & FR_LIMITED != 0 && !self.privileged {
+                    let allowed = (flags & FR_FRIENDS_OF_FRIENDS != 0
+                        && !db.fetch_mutual_user_ids(&self.id, &target.id).await?.is_empty())
+                        || (flags & FR_SERVER_MEMBERS != 0
+                            && !db
+                                .fetch_mutual_server_ids(&self.id, &target.id)
+                                .await?
+                                .is_empty());
+                    if !allowed {
+                        return Err(create_error!(MissingPermission {
+                            permission: "SendFriendRequest".to_string()
+                        }));
+                    }
+                }
+
                 // Get this user's current count of outgoing friend requests
                 let count = self
                     .relations
