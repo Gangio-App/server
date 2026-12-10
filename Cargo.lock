@@ -476,8 +476,6 @@ dependencies = [
 [[package]]
 name = "authifier"
 version = "1.0.16"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d6163caecbb985d91406c2c6dc7710c46b38e6461d93d5e843b2f0eac43910c"
 dependencies = [
  "async-std",
  "async-trait",
