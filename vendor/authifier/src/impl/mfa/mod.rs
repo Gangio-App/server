@@ -69,9 +69,7 @@ impl MultiFactorAuthentication {
     /// Enable TOTP using a given MFA response
     pub fn enable_totp(&mut self, response: MFAResponse) -> Success {
         if let MFAResponse::Totp { totp_code } = response {
-            let code = self.totp_token.generate_code()?;
-
-            if code == totp_code {
+            if self.totp_token.verify_code(&totp_code)? {
                 let mut totp = Totp::Disabled;
                 std::mem::swap(&mut totp, &mut self.totp_token);
 

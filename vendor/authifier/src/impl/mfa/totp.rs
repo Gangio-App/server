@@ -13,12 +13,32 @@ impl Totp {
 
     // Generate a TOTP code from secret
     pub fn generate_code(&self) -> Result<String> {
-        if let Totp::Enabled { secret } | Totp::Pending { secret } = &self {
-            let seconds: u64 = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_secs();
+        let seconds: u64 = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        self.generate_code_at(seconds)
+    }
 
+    /// Check a code, allowing one 30 s step either side for clock drift
+    /// (RFC 6238 section 5.2 recommends at most one step of tolerance).
+    pub fn verify_code(&self, code: &str) -> Result<bool> {
+        let now: u64 = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let step = totp_lite::DEFAULT_STEP;
+        for seconds in [now.saturating_sub(step), now, now + step] {
+            if self.generate_code_at(seconds)? == code.trim() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    // Generate a TOTP code for a given unix time
+    fn generate_code_at(&self, seconds: u64) -> Result<String> {
+        if let Totp::Enabled { secret } | Totp::Pending { secret } = &self {
             Ok(totp_lite::totp_custom::<totp_lite::Sha1>(
                 totp_lite::DEFAULT_STEP,
                 6,

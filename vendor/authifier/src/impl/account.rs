@@ -313,7 +313,7 @@ impl Account {
                         }
 
                         // Otherwise read current TOTP token
-                        if self.mfa.totp_token.generate_code()? == totp_code {
+                        if self.mfa.totp_token.verify_code(&totp_code)? {
                             Ok(())
                         } else {
                             Err(Error::InvalidToken)
