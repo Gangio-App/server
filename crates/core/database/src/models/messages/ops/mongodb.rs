@@ -13,6 +13,18 @@ use super::AbstractMessages;
 
 static COL: &str = "messages";
 
+/// Escape a user-typed word for use inside a MongoDB regular expression
+fn escape_regex(word: &str) -> String {
+    let mut out = String::with_capacity(word.len());
+    for c in word.chars() {
+        if "\\.^$|?*+()[]{}/".contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
 #[async_trait]
 impl AbstractMessages for MongoDb {
     /// Insert a new message into the database
@@ -38,15 +50,41 @@ impl AbstractMessages for MongoDb {
             filter.insert("author", author);
         }
 
+        let in_channel = filter.contains_key("channel");
         let is_search_query = if let Some(query) = query.filter.query {
-            filter.insert(
-                "$text",
-                doc! {
-                    "$search": query
-                },
-            );
+            if in_channel {
+                // Gangio: search-as-you-type inside a channel. Match every word
+                // as a case-insensitive substring so partial words ("welco")
+                // find "Welcome". The full-text index only matches whole words.
+                let words: Vec<Document> = query
+                    .split_whitespace()
+                    .take(8)
+                    .map(|word| {
+                        doc! {
+                            "content": {
+                                "$regex": escape_regex(word),
+                                "$options": "i"
+                            }
+                        }
+                    })
+                    .collect();
 
-            true
+                if !words.is_empty() {
+                    filter.insert("$and", words);
+                }
+
+                // no text score to sort by: relevance falls back to latest
+                false
+            } else {
+                filter.insert(
+                    "$text",
+                    doc! {
+                        "$search": query
+                    },
+                );
+
+                true
+            }
         } else {
             false
         };
