@@ -254,8 +254,8 @@ auto_derived!(
         #[cfg_attr(feature = "validator", validate(length(min = 1, max = 64)))]
         pub nonce: Option<String>,
 
-        /// Message content to send
-        #[cfg_attr(feature = "validator", validate(length(min = 0, max = 2000)))]
+        /// Message content to send (the per-user limit, 2000 or 4000 with Genesis, is checked when sending)
+        #[cfg_attr(feature = "validator", validate(length(min = 0, max = 4000)))]
         pub content: Option<String>,
         /// Attachments to include in message
         pub attachments: Option<Vec<String>>,
@@ -338,8 +338,8 @@ auto_derived!(
     /// Changes to make to message
     #[cfg_attr(feature = "validator", derive(Validate))]
     pub struct DataEditMessage {
-        /// New message content
-        #[cfg_attr(feature = "validator", validate(length(min = 1, max = 2000)))]
+        /// New message content (the per-user limit is checked when editing)
+        #[cfg_attr(feature = "validator", validate(length(min = 1, max = 4000)))]
         pub content: Option<String>,
         /// Embeds to include in the message
         #[cfg_attr(feature = "validator", validate(length(min = 0, max = 10)))]

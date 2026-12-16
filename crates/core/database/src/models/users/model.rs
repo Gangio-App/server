@@ -218,6 +218,13 @@ impl User {
     /// Get limits for this user
     pub async fn limits(&self) -> FeaturesLimits {
         let config = config().await;
+        // Gangio: Genesis members get their own limit group
+        const GENESIS_BADGE: i32 = 1 << 25;
+        if self.badges.unwrap_or_default() & GENESIS_BADGE != 0 {
+            if let Some(limits) = config.features.limits.roles.get("genesis") {
+                return limits.clone();
+            }
+        }
         if ulid::Ulid::from_str(&self.id)
             .expect("`ulid`")
             .datetime()

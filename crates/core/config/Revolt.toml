@@ -298,6 +298,26 @@ icons = 2_500_000
 banners = 6_000_000
 emojis = 500_000
 
+[features.limits.genesis]
+# Gangio: Genesis members (badge bit 1 << 25)
+outgoing_friend_requests = 25
+bots = 10
+message_length = 4000
+message_attachments = 10
+servers = 200
+voice_quality = 16000
+video = true
+video_resolution = [1920, 1080]
+video_aspect_ratio = [0.3, 2.5]
+
+[features.limits.genesis.file_upload_size_limit]
+attachments = 400_000_000
+avatars = 10_000_000
+backgrounds = 20_000_000
+icons = 2_500_000
+banners = 20_000_000
+emojis = 500_000
+
 [features.advanced]
 # The max amount of messages the rabbitmq provider/db mention adder job will delay for before forcing handling of a channel.
 # default: 5
