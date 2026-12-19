@@ -309,12 +309,17 @@ auto_derived!(
     /// Options for searching for messages
     #[cfg_attr(feature = "validator", derive(Validate))]
     pub struct DataMessageSearch {
+        pub server_scope: Option<bool>,
+        pub has: Option<String>,
+        pub filename: Option<String>,
+        pub authors: Option<Vec<String>>,
+        pub mentions: Option<Vec<String>>,
         /// Full-text search query
         ///
         /// See [MongoDB documentation](https://docs.mongodb.com/manual/text-search/#-text-operator) for more information.
         #[cfg_attr(feature = "validator", validate(length(min = 1, max = 64)))]
         pub query: Option<String>,
-        /// Whether to only search for pinned messages, cannot be sent with `query`.
+        /// Whether to only search for pinned messages.
         pub pinned: Option<bool>,
 
         /// Maximum number of messages to fetch

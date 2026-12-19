@@ -451,8 +451,15 @@ impl State {
         match event {
             EventV1::ChannelCreate(channel) => {
                 let id = channel.id().to_string();
-                self.insert_subscription(id.clone()).await;
-                self.cache.channels.insert(id, channel.clone().into());
+                let channel: Channel = channel.clone().into();
+                let visible = self.cache.can_view_channel(db, &channel).await;
+                if !visible {
+                    self.cache.channels.remove(&id);
+                    self.remove_subscription(&id).await;
+                    return false;
+                }
+                self.cache.channels.insert(id.clone(), channel);
+                self.insert_subscription(id).await;
             }
             EventV1::ChannelUpdate {
                 id, data, clear, ..
@@ -479,6 +486,10 @@ impl State {
 
                 if let Some(channel) = self.cache.channels.get(id) {
                     let can_view = self.cache.can_view_channel(db, channel).await;
+                    if !could_view && !can_view {
+                        self.cache.channels.remove(id);
+                        return false;
+                    }
                     if could_view != can_view {
                         if can_view {
                             queue_add = Some(id.clone());
@@ -679,6 +690,7 @@ impl State {
         }
 
         if let Some(id) = queue_remove {
+            self.cache.channels.remove(&id);
             self.remove_subscription(&id).await;
         }
 

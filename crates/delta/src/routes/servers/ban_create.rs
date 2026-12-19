@@ -63,8 +63,7 @@ pub async fn ban(
         }
     }
 
-    ServerBan::create(db, &server, target.id, data.reason)
-        .await
-        .map(Into::into)
-        .map(Json)
+    let ban = ServerBan::create(db, &server, target.id, data.reason).await?;
+    db.record_action(&server.id, &user.id, "Banned member", &ban.id.user).await;
+    Ok(Json(ban.into()))
 }

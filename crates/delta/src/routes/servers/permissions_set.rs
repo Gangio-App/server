@@ -50,6 +50,7 @@ pub async fn set_role_permission(
     server
         .set_role_permission(db, &role_id, data.permissions.into())
         .await?;
+    db.record_action(&server.id, &user.id, "Changed role permissions", &role_id).await;
 
     for channel_id in &server.channels {
         let channel = Reference::from_unchecked(channel_id).as_channel(db).await?;

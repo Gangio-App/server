@@ -73,8 +73,11 @@ impl MassMessageConsumer {
             .await
         {
             let config = revolt_config::config().await;
+            let prefs = super::preferences::delivery(&self.db, &push.channel, users, if MessageFlagsValue(push.message.flags).has(MessageFlags::MentionsEveryone) { "mass" } else { "roles" }).await?;
             for session in sessions {
+                if prefs.blocked.contains(&session.user_id) { continue; }
                 if let Some(sub) = session.subscription {
+                    if matches!(sub.endpoint.as_str(),"apn"|"fcm") && prefs.mobile_off.contains(&session.user_id) { continue; }
                     let mut sendable = PayloadToService {
                         notification: PayloadKind::MessageNotification(push.clone()),
                         token: sub.auth,
@@ -176,8 +179,9 @@ impl MassMessageConsumer {
                             }
                         }
 
-                        let userids: Vec<String> =
-                            chunk.iter().map(|member| member.id.user.clone()).collect();
+                        let mut access = query.clone().members(&chunk);
+                        let userids: Vec<String> = access.members_can_see_channel().await.into_iter()
+                            .filter_map(|(id,visible)| visible.then_some(id)).collect();
 
                         debug!("Userids in chunk: {:?}", userids);
 

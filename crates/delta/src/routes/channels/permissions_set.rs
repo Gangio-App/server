@@ -49,6 +49,7 @@ pub async fn set_role_permissions(
                 .set_role_permission(db, &role_id, data.permissions.clone().into())
                 .await?;
 
+            db.record_action(&server.id, &user.id, "Changed channel role access", new_channel.id()).await;
             sync_voice_permissions(db, voice_client, &new_channel, Some(server), Some(&role_id)).await?;
 
             Ok(Json(new_channel.into()))

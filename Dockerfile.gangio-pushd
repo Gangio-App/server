@@ -1,0 +1,20 @@
+# Gangio build of the notification worker.
+FROM rust:1.92.0-slim-bookworm AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends make pkg-config libssl-dev git && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,target=/src/target \
+    cargo build --locked --release -p revolt-pushd && cp target/release/revolt-pushd /revolt-pushd
+
+FROM debian:12 AS debian
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libssl3 ca-certificates libcurl4 && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /revolt-pushd ./
+COPY --from=debian /usr/bin/uname /usr/bin/uname
+
+USER 65532
+CMD ["./revolt-pushd"]
+

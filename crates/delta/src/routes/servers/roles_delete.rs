@@ -38,6 +38,7 @@ pub async fn delete(
     }
 
     role.delete(db, &server.id).await?;
+    db.record_action(&server.id, &user.id, "Deleted role", &role_id).await;
 
     for channel_id in &server.channels {
         let channel = Reference::from_unchecked(channel_id).as_channel(db).await?;

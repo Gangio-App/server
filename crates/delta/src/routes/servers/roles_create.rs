@@ -41,6 +41,7 @@ pub async fn create(
     };
 
     let role = Role::create(db, &server, data.name).await?;
+    db.record_action(&server.id, &user.id, "Created role", &role.id).await;
 
     Ok(Json(v0::NewRoleResponse {
         id: role.id.clone(),

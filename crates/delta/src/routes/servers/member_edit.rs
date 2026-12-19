@@ -76,6 +76,9 @@ pub async fn edit(
         permissions.throw_if_lacking_channel_permission(ChannelPermission::AssignRoles)?;
     }
 
+    let audit_action = if data.timeout.is_some() { Some("Timed out member") }
+        else if data.remove.contains(&v0::FieldsMember::Timeout) { Some("Removed timeout") }
+        else if data.roles.is_some() { Some("Changed member roles") } else { None };
     if data.timeout.is_some() || data.remove.contains(&v0::FieldsMember::Timeout) {
         if data.timeout.is_some() {
             if member.id.user == user.id {
@@ -204,6 +207,9 @@ pub async fn edit(
         .update(db, partial, remove.clone().into_iter().map(Into::into).collect())
         .await?;
 
+    if let Some(action) = audit_action {
+        db.record_action(&server.id, &user.id, action, &target_user.id).await;
+    }
     if let Some(new_voice_channel) = new_voice_channel {
         if let Some(channel) = get_user_voice_channel_in_server(&target_user.id, &server.id).await?
         {

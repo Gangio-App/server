@@ -50,6 +50,32 @@ impl AbstractMessages for MongoDb {
             filter.insert("author", author);
         }
 
+        if let Some(channels) = query.filter.channels {
+            filter.insert("channel", doc! { "$in": channels });
+        }
+        if let Some(authors) = query.filter.authors {
+            filter.insert("author", doc! { "$in": authors });
+        }
+        if let Some(mentions) = query.filter.mentions {
+            filter.insert("mentions", doc! { "$in": mentions });
+        }
+        let mut attachment = doc! {};
+        if let Some(name) = query.filter.filename {
+            attachment.insert("filename", doc! { "$regex": escape_regex(&name), "$options": "i" });
+        }
+        match query.filter.has.as_deref() {
+            Some("file") => { filter.insert("attachments.0", doc! {"$exists": true}); }
+            Some("embed") => { filter.insert("embeds.0", doc! {"$exists": true}); }
+            Some("link") => { filter.insert("content", doc! {"$regex": "https?://", "$options": "i"}); }
+            Some(kind) => {
+                let mime = if kind == "sound" { "audio" } else { kind };
+                attachment.insert("content_type", doc! {"$regex": format!("^{}/", escape_regex(mime))});
+            }
+            None => {}
+        }
+        if !attachment.is_empty() {
+            filter.insert("attachments", doc! { "$elemMatch": attachment });
+        }
         let in_channel = filter.contains_key("channel");
         let is_search_query = if let Some(query) = query.filter.query {
             if in_channel {
@@ -90,7 +116,7 @@ impl AbstractMessages for MongoDb {
         };
 
         if let Some(pinned) = query.filter.pinned {
-            filter.insert("pinned", pinned);
+            if pinned { filter.insert("pinned", true); } else { filter.insert("pinned", doc! {"$ne": true}); }
         };
 
         // 2. Find query limit

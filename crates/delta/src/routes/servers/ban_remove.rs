@@ -25,5 +25,7 @@ pub async fn unban(
         .throw_if_lacking_channel_permission(ChannelPermission::BanMembers)?;
 
     let ban = target.as_ban(db, &server.id).await?;
-    db.delete_ban(&ban.id).await.map(|_| EmptyResponse)
+    db.delete_ban(&ban.id).await?;
+    db.record_action(&server.id, &user.id, "Removed ban", &ban.id.user).await;
+    Ok(EmptyResponse)
 }

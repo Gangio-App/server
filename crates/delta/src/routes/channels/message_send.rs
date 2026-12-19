@@ -42,6 +42,23 @@ pub async fn message_send(
     if let Channel::DirectMessage { recipients, .. } = &channel {
         let official = std::env::var("GANGIO_OFFICIAL_ID")
             .unwrap_or_else(|_| "01M9AS91MM8RV0Y6VD9SNDQC4B".to_string());
+        // Friends keep their existing DM relationship. Other senders need at least
+        // one shared community that permits this sender type.
+        if user.id != official {
+            if let Some(other) = recipients.iter().find(|id| *id != &user.id) {
+                if user.relationship_with(other) != revolt_database::RelationshipStatus::Friend {
+                    let shared = db.fetch_mutual_server_ids(&user.id, other).await?;
+                    if !shared.is_empty() {
+                        let prefix = if user.bot.is_some() { "bot_dm_" } else { "member_dm_" };
+                        let keys: Vec<String> = shared.iter().map(|id| format!("{}{}",prefix,id)).collect();
+                        let settings = db.fetch_user_settings(other, &keys).await?;
+                        if keys.iter().all(|key| settings.get(key).map_or(false, |(_,v)| v == "deny")) {
+                            return Err(create_error!(MissingPermission { permission: ChannelPermission::SendMessage.to_string() }));
+                        }
+                    }
+                }
+            }
+        }
         if user.id != official && recipients.iter().any(|id| id == &official) {
             return Err(create_error!(MissingPermission {
                 permission: ChannelPermission::SendMessage.to_string()

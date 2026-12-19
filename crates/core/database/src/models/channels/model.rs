@@ -186,6 +186,16 @@ impl Channel {
         data: v0::DataCreateServerChannel,
         update_server: bool,
     ) -> Result<Channel> {
+        Self::create_channel_with_access(db, server, data, update_server, None).await
+    }
+
+    pub async fn create_channel_with_access(
+        db: &Database,
+        server: &mut Server,
+        data: v0::DataCreateServerChannel,
+        update_server: bool,
+        allowed_roles: Option<Vec<String>>,
+    ) -> Result<Channel> {
         let config = config().await;
         if server.channels.len() > config.features.limits.global.server_channels {
             return Err(create_error!(TooManyChannels {
@@ -221,6 +231,19 @@ impl Channel {
             },
         };
 
+        let mut channel = channel;
+        if let Some(roles) = allowed_roles {
+            use revolt_permissions::ChannelPermission;
+            let view = ChannelPermission::ViewChannel as i64;
+            if let Channel::TextChannel { default_permissions, role_permissions, .. } = &mut channel {
+                *default_permissions = Some(OverrideField { a: 0, d: view });
+                for role in roles {
+                    role_permissions.insert(role, OverrideField { a: view, d: 0 });
+                }
+            } else {
+                return Err(create_error!(InvalidOperation));
+            }
+        }
         db.insert_channel(&channel).await?;
 
         if update_server {

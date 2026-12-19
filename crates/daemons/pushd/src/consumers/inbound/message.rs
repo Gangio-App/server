@@ -74,8 +74,11 @@ impl MessageConsumer {
             .await
         {
             let config = revolt_config::config().await;
+            let prefs = super::preferences::delivery(&self.db, &payload.notification.channel, &payload.users, "").await?;
             for session in sessions {
+                if prefs.blocked.contains(&session.user_id) { continue; }
                 if let Some(sub) = session.subscription {
+                    if matches!(sub.endpoint.as_str(),"apn"|"fcm") && prefs.mobile_off.contains(&session.user_id) { continue; }
                     let mut sendable = PayloadToService {
                         notification: PayloadKind::MessageNotification(
                             payload.notification.clone(),

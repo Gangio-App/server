@@ -190,6 +190,11 @@ auto_derived!(
     /// Message Filter
     #[derive(Default)]
     pub struct MessageFilter {
+        pub channels: Option<Vec<String>>,
+        pub has: Option<String>,
+        pub filename: Option<String>,
+        pub authors: Option<Vec<String>>,
+        pub mentions: Option<Vec<String>>,
         /// Parent channel ID
         pub channel: Option<String>,
         /// Message author ID

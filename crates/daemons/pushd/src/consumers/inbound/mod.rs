@@ -6,3 +6,5 @@ pub mod generic;
 mod internal;
 pub mod mass_mention;
 pub mod message;
+
+mod preferences;

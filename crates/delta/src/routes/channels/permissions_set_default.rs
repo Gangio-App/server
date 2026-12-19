@@ -76,6 +76,7 @@ pub async fn set_default_channel_permissions(
         None => None
     };
 
+    if let Some(id) = channel.server() { db.record_action(id, &user.id, "Changed default channel access", channel.id()).await; }
     sync_voice_permissions(db, voice_client, &channel, server.as_ref(), None).await?;
 
     Ok(Json(channel.into()))

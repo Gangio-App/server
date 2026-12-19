@@ -65,3 +65,15 @@ impl AbstractUserSettings for MongoDb {
         query!(self, delete_one_by_id, COL, id).map(|_| ())
     }
 }
+
+impl MongoDb {
+    pub async fn notification_preferences(&self, users: &[String]) -> Result<std::collections::HashMap<String,serde_json::Value>> {
+        let docs = self.find_with_options::<_, Document>("user_settings", doc!{"_id":{"$in": users}},
+            mongodb::options::FindOptions::builder().projection(doc!{"notifications":1}).build()).await.map_err(|_|create_database_error!("find","user_settings"))?;
+        Ok(docs.iter().filter_map(|doc| {
+            let uid = doc.get_str("_id").ok()?;
+            let text = doc.get_array("notifications").ok()?.get(1)?.as_str()?;
+            Some((uid.to_owned(),serde_json::from_str(text).ok()?))
+        }).collect())
+    }
+}

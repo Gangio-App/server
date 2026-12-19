@@ -45,6 +45,7 @@ pub async fn kick(
     member
         .remove(db, &server, RemovalIntention::Kick, false)
         .await?;
+    db.record_action(&server.id, &user.id, "Kicked member", target.id).await;
 
     if let Some(channel_id) = get_user_voice_channel_in_server(&target.id, &server.id).await? {
         remove_user_from_voice_channel(db, voice_client, &channel_id, &target.id).await?;

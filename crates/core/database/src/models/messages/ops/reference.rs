@@ -40,6 +40,21 @@ impl AbstractMessages for ReferenceDb {
                     }
                 }
 
+                let f = &query.filter;
+                if f.channels.as_ref().map_or(false, |ids| !ids.contains(&message.channel))
+                    || f.authors.as_ref().map_or(false, |ids| !ids.contains(&message.author))
+                    || f.mentions.as_ref().map_or(false, |ids| !message.mentions.iter().flatten().any(|id| ids.contains(id))) {
+                    return false;
+                }
+                let kind = f.has.as_deref();
+                if kind == Some("embed") && message.embeds.iter().flatten().next().is_none() { return false; }
+                if kind == Some("link") && !message.content.as_deref().unwrap_or_default().to_lowercase().contains("http") { return false; }
+                if (f.filename.is_some() || matches!(kind, Some("image" | "video" | "file" | "sound")))
+                    && !message.attachments.iter().flatten().any(|file| {
+                        let mime = match kind { Some("sound") => "audio/", Some("image") => "image/", Some("video") => "video/", _ => "" };
+                        file.content_type.starts_with(mime) && f.filename.as_ref().map_or(true, |s| file.filename.to_lowercase().contains(&s.to_lowercase()))
+                    }) { return false; }
+
                 if let Some(author) = &query.filter.author {
                     if &message.author != author {
                         return false;
@@ -57,7 +72,7 @@ impl AbstractMessages for ReferenceDb {
                 }
 
                 if let Some(pinned) = query.filter.pinned {
-                    if message.pinned.unwrap_or_default() == pinned {
+                    if message.pinned.unwrap_or_default() != pinned {
                         return false
                     }
                 }
