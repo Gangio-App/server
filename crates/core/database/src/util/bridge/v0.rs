@@ -17,6 +17,10 @@ impl crate::Bot {
                 .profile
                 .and_then(|profile| profile.content)
                 .unwrap_or_default(),
+            permissions: self.permissions,
+            data_access: self.data_access,
+            terms_of_service_url: self.terms_of_service_url,
+            privacy_policy_url: self.privacy_policy_url,
         }
     }
 }
@@ -30,6 +34,8 @@ impl From<crate::Bot> for Bot {
             public: value.public,
             analytics: value.analytics,
             discoverable: value.discoverable,
+            permissions: value.permissions,
+            data_access: value.data_access,
             interactions_url: value.interactions_url,
             terms_of_service_url: value.terms_of_service_url,
             privacy_policy_url: value.privacy_policy_url,

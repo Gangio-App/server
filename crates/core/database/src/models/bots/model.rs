@@ -25,6 +25,12 @@ auto_derived_partial!(
         /// Whether this bot should be publicly discoverable
         #[serde(skip_serializing_if = "crate::if_false", default)]
         pub discoverable: bool,
+        /// Permissions this bot asks for when it is invited
+        #[serde(skip_serializing_if = "Vec::is_empty", default)]
+        pub permissions: Vec<String>,
+        /// Data this bot asks to read when it is invited
+        #[serde(skip_serializing_if = "Vec::is_empty", default)]
+        pub data_access: Vec<String>,
         /// Reserved; URL for handling interactions
         #[serde(skip_serializing_if = "String::is_empty", default)]
         pub interactions_url: String,
@@ -60,6 +66,8 @@ impl Default for Bot {
             public: Default::default(),
             analytics: Default::default(),
             discoverable: Default::default(),
+            permissions: Default::default(),
+            data_access: Default::default(),
             interactions_url: Default::default(),
             terms_of_service_url: Default::default(),
             privacy_policy_url: Default::default(),

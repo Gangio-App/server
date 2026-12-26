@@ -23,12 +23,15 @@ auto_derived!(
             serde(skip_serializing_if = "crate::if_false", default)
         )]
         pub analytics: bool,
-        /// Whether this bot should be publicly discoverable
-        #[cfg_attr(
-            feature = "serde",
-            serde(skip_serializing_if = "crate::if_false", default)
-        )]
+                /// Whether this bot should be publicly discoverable
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "crate::if_false", default))]
         pub discoverable: bool,
+        /// Permissions this bot asks for when it is invited
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Vec::is_empty", default))]
+        pub permissions: Vec<String>,
+        /// Data this bot asks to read when it is invited
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Vec::is_empty", default))]
+        pub data_access: Vec<String>,
         /// Reserved; URL for handling interactions
         #[cfg_attr(
             feature = "serde",
@@ -83,12 +86,21 @@ auto_derived!(
             serde(skip_serializing_if = "String::is_empty", default)
         )]
         pub avatar: String,
-        /// Profile Description
-        #[cfg_attr(
-            feature = "serde",
-            serde(skip_serializing_if = "String::is_empty", default)
-        )]
+                /// Profile Description
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty", default))]
         pub description: String,
+        /// Permissions this bot asks for when it is invited
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Vec::is_empty", default))]
+        pub permissions: Vec<String>,
+        /// Data this bot asks to read when it is invited
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Vec::is_empty", default))]
+        pub data_access: Vec<String>,
+        /// URL for terms of service
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty", default))]
+        pub terms_of_service_url: String,
+        /// URL for privacy policy
+        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty", default))]
+        pub privacy_policy_url: String,
     }
 
     /// Bot Response
@@ -131,6 +143,16 @@ auto_derived!(
         /// Interactions URL
         #[cfg_attr(feature = "validator", validate(length(min = 1, max = 2048)))]
         pub interactions_url: Option<String>,
+        /// Permissions this bot asks for when it is invited
+        pub permissions: Option<Vec<String>>,
+        /// Data this bot asks to read when it is invited
+        pub data_access: Option<Vec<String>>,
+        /// URL for terms of service
+        #[cfg_attr(feature = "validator", validate(length(max = 2048)))]
+        pub terms_of_service_url: Option<String>,
+        /// URL for privacy policy
+        #[cfg_attr(feature = "validator", validate(length(max = 2048)))]
+        pub privacy_policy_url: Option<String>,
         /// Fields to remove from bot object
         #[cfg_attr(feature = "serde", serde(default))]
         pub remove: Vec<FieldsBot>,
@@ -170,3 +192,35 @@ auto_derived!(
         pub user: User,
     }
 );
+
+/// Permissions a bot can ask for when it is invited
+pub const BOT_PERMISSIONS: &[&str] = &[
+    "ManageServer",
+    "ManagePermissions",
+    "ManageRole",
+    "ManageCustomisation",
+    "KickMembers",
+    "BanMembers",
+    "TimeoutMembers",
+    "AssignRoles",
+    "ManageNicknames",
+    "ViewChannel",
+    "ReadMessageHistory",
+    "SendMessage",
+    "ManageMessages",
+    "ManageWebhooks",
+    "InviteOthers",
+    "SendEmbeds",
+    "UploadFiles",
+    "React",
+    "MentionEveryone",
+    "Connect",
+    "Speak",
+    "Video",
+    "MuteMembers",
+    "DeafenMembers",
+    "MoveMembers",
+];
+
+/// Data a bot can ask to read when it is invited
+pub const BOT_DATA_ACCESS: &[&str] = &["MessageText", "MemberList", "OnlineStatus"];

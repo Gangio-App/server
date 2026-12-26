@@ -6,6 +6,22 @@ use rocket::State;
 use rocket::serde::json::Json;
 use validator::Validate;
 
+/// Check a list of requested scopes against the allowed names and drop duplicates
+fn clean_scopes(scopes: Vec<String>, allowed: &[&str], field: &str) -> Result<Vec<String>> {
+    let mut cleaned: Vec<String> = Vec::new();
+    for scope in scopes {
+        if !allowed.contains(&scope.as_str()) {
+            return Err(create_error!(FailedValidation {
+                error: format!("Unknown {field} scope: {scope}"),
+            }));
+        }
+        if !cleaned.contains(&scope) {
+            cleaned.push(scope);
+        }
+    }
+    Ok(cleaned)
+}
+
 /// # Edit Bot
 ///
 /// Edit bot details by its id.
@@ -34,9 +50,22 @@ pub async fn edit_bot(
         user.update_username(db, name).await?;
     }
 
+    let permissions = data
+        .permissions
+        .map(|scopes| clean_scopes(scopes, v0::BOT_PERMISSIONS, "permission"))
+        .transpose()?;
+    let data_access = data
+        .data_access
+        .map(|scopes| clean_scopes(scopes, v0::BOT_DATA_ACCESS, "data access"))
+        .transpose()?;
+
     if data.public.is_none()
         && data.analytics.is_none()
         && data.interactions_url.is_none()
+        && data.terms_of_service_url.is_none()
+        && data.privacy_policy_url.is_none()
+        && permissions.is_none()
+        && data_access.is_none()
         && data.remove.is_empty()
     {
         return Ok(Json(v0::BotWithUserResponse {
@@ -49,6 +78,8 @@ pub async fn edit_bot(
         public,
         analytics,
         interactions_url,
+        terms_of_service_url,
+        privacy_policy_url,
         remove,
         ..
     } = data;
@@ -57,6 +88,10 @@ pub async fn edit_bot(
         public,
         analytics,
         interactions_url,
+        terms_of_service_url,
+        privacy_policy_url,
+        permissions,
+        data_access,
         ..Default::default()
     };
 
@@ -99,6 +134,12 @@ mod test {
             .body(
                 json!(v0::DataEditBot {
                     public: Some(true),
+                    permissions: Some(vec![
+                        "ViewChannel".to_string(),
+                        "SendMessage".to_string(),
+                    ]),
+                    data_access: Some(vec!["MessageText".to_string()]),
+                    privacy_policy_url: Some("https://example.com/privacy".to_string()),
                     remove: vec![FieldsBot::Token],
                     ..Default::default()
                 })
@@ -113,5 +154,8 @@ mod test {
         let updated_bot: v0::Bot = response.into_json().await.expect("`Bot`");
         assert!(!bot.public);
         assert!(updated_bot.public);
+        assert_eq!(updated_bot.permissions, vec!["ViewChannel", "SendMessage"]);
+        assert_eq!(updated_bot.data_access, vec!["MessageText"]);
+        assert_eq!(updated_bot.privacy_policy_url, "https://example.com/privacy");
     }
 }
