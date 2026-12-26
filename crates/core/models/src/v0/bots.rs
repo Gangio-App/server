@@ -27,10 +27,10 @@ auto_derived!(
         #[cfg_attr(feature = "serde", serde(skip_serializing_if = "crate::if_false", default))]
         pub discoverable: bool,
         /// Permissions this bot asks for when it is invited
-        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Vec::is_empty", default))]
+        #[cfg_attr(feature = "serde", serde(default))]
         pub permissions: Vec<String>,
         /// Data this bot asks to read when it is invited
-        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Vec::is_empty", default))]
+        #[cfg_attr(feature = "serde", serde(default))]
         pub data_access: Vec<String>,
         /// Reserved; URL for handling interactions
         #[cfg_attr(
@@ -90,10 +90,10 @@ auto_derived!(
         #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty", default))]
         pub description: String,
         /// Permissions this bot asks for when it is invited
-        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Vec::is_empty", default))]
+        #[cfg_attr(feature = "serde", serde(default))]
         pub permissions: Vec<String>,
         /// Data this bot asks to read when it is invited
-        #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Vec::is_empty", default))]
+        #[cfg_attr(feature = "serde", serde(default))]
         pub data_access: Vec<String>,
         /// URL for terms of service
         #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty", default))]
