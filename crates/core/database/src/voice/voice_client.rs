@@ -74,7 +74,10 @@ impl VoiceClient {
         let room = self.get_node(node)?;
 
         let limits = user.limits().await;
-        let allowed_sources = get_allowed_sources(&limits, permissions);
+        let mut allowed_sources = get_allowed_sources(&limits, permissions);
+        if user.account_restricted(db, &["stream"]).await? {
+            allowed_sources.retain(|source| !source.starts_with("screen_share"));
+        }
 
         AccessToken::with_api_key(&room.node.key, &room.node.secret)
             .with_name(&format!("{}#{}", user.username, user.discriminator))
@@ -85,7 +88,7 @@ impl VoiceClient {
             .with_ttl(Duration::from_secs(10))
             .with_grants(VideoGrants {
                 room_join: true,
-                can_publish: true,
+                can_publish: !allowed_sources.is_empty(),
                 // Gangio: data messages carry the end-to-end encryption key exchange
                 can_publish_data: true,
                 can_publish_sources: allowed_sources

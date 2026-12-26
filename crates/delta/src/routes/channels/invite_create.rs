@@ -20,6 +20,7 @@ pub async fn create_invite(
     user: User,
     target: Reference<'_>,
 ) -> Result<Json<v0::Invite>> {
+    user.require_account_access(db, &["invites"]).await?;
     if user.bot.is_some() {
         return Err(create_error!(IsBot));
     }

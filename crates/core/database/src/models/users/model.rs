@@ -539,6 +539,7 @@ impl User {
                 .await
             }
             RelationshipStatus::None => {
+                self.require_account_access(db, &["friends"]).await?;
                 // Gangio: the target decides who can send them friend requests
                 // (users.flags bits, written by the web client's privacy settings)
                 const FR_LIMITED: i32 = 1 << 13; // "Everyone" is switched off
@@ -851,5 +852,36 @@ impl User {
         };
 
         badges
+    }
+}
+
+// Only check the named capabilities. Case details never enter a public User.
+impl User {
+    pub async fn account_restricted(&self, db: &Database, actions: &[&str]) -> Result<bool> {
+        if self.flags.unwrap_or_default() & 7 != 0 {
+            return Ok(true);
+        }
+        #[cfg(feature = "mongodb")]
+        if let Database::MongoDb(mongo) = db {
+            use mongodb::bson::{doc, DateTime, Document};
+            let found = mongo.col::<Document>("account_health").find_one(doc! {
+                "user": &self.id,
+                "restrictions": { "$in": actions.to_vec() },
+                "closedAt": null,
+                "$or": [{ "expiresAt": null }, { "expiresAt": { "$gt": DateTime::now() } }]
+            }).projection(doc! { "_id": 1 }).await.map_err(|_| create_error!(DatabaseError {
+                operation: "find_one".into(),
+                collection: "account_health".into()
+            }))?;
+            return Ok(found.is_some());
+        }
+        Ok(false)
+    }
+
+    pub async fn require_account_access(&self, db: &Database, actions: &[&str]) -> Result<()> {
+        if self.account_restricted(db, actions).await? {
+            return Err(create_error!(MissingPermission { permission: "AccountStanding".into() }));
+        }
+        Ok(())
     }
 }

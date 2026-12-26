@@ -20,6 +20,7 @@ pub async fn add_member(
     group_id: Reference<'_>,
     member_id: Reference<'_>,
 ) -> Result<EmptyResponse> {
+    user.require_account_access(db, &["invites"]).await?;
     if user.bot.is_some() {
         return Err(create_error!(IsBot));
     }

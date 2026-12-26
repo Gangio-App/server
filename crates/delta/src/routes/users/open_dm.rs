@@ -20,6 +20,9 @@ pub async fn open_dm(
     target: Reference<'_>,
 ) -> Result<Json<v0::Channel>> {
     let target = target.as_user(db).await?;
+    if user.id != target.id && user.relationship_with(&target.id) != revolt_database::RelationshipStatus::Friend {
+        user.require_account_access(db, &["dms"]).await?;
+    }
 
     let mut query = DatabasePermissionQuery::new(db, &user).user(&target);
     calculate_user_permissions(&mut query)

@@ -500,9 +500,16 @@ pub async fn sync_user_voice_permissions(
             limits.video && permissions.has_channel_permission(ChannelPermission::Video);
         let can_speak = permissions.has_channel_permission(ChannelPermission::Speak);
         let can_listen = permissions.has_channel_permission(ChannelPermission::Listen);
+        let stream_limited = user.account_restricted(db, &["stream"]).await?;
+        let mut sources = Vec::new();
+        if can_speak { sources.push(2); }
+        if can_video {
+            sources.push(1);
+            if !stream_limited { sources.extend([3, 4]); }
+        }
 
         update_event.camera = voice_state.camera.then_some(can_video);
-        update_event.screensharing = voice_state.screensharing.then_some(can_video);
+        update_event.screensharing = voice_state.screensharing.then_some(can_video && !stream_limited);
         update_event.is_publishing = voice_state.is_publishing.then_some(can_speak);
 
         update_voice_state(channel_id, server_id, &user.id, &update_event).await?;
@@ -515,7 +522,8 @@ pub async fn sync_user_voice_permissions(
                 channel_id,
                 ParticipantPermission {
                     can_subscribe: can_listen,
-                    can_publish: can_speak,
+                    can_publish: can_speak && !sources.is_empty(),
+                    can_publish_sources: sources,
                     // Gangio: keep data on for everyone (E2EE key exchange)
                     can_publish_data: true,
                     ..Default::default()

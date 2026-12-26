@@ -34,6 +34,13 @@ pub async fn message_send(
 
     // Ensure we have permissions to send a message
     let channel = target.as_channel(db).await?;
+    match &channel {
+        Channel::SavedMessages { .. } => {}
+        Channel::DirectMessage { recipients, .. } if recipients.iter().any(|id|
+            id != &user.id && user.relationship_with(id) != revolt_database::RelationshipStatus::Friend
+        ) => user.require_account_access(db, &["messages", "dms"]).await?,
+        _ => user.require_account_access(db, &["messages"]).await?,
+    }
     let mut query = DatabasePermissionQuery::new(db, &user).channel(&channel);
     let permissions = calculate_channel_permissions(&mut query).await;
     permissions.throw_if_lacking_channel_permission(ChannelPermission::SendMessage)?;

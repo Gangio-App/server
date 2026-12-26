@@ -16,6 +16,7 @@ pub async fn create_server(
     user: User,
     data: Json<v0::DataCreateServer>,
 ) -> Result<Json<v0::CreateServerLegacyResponse>> {
+    user.require_account_access(db, &["servers"]).await?;
     if user.bot.is_some() {
         return Err(create_error!(IsBot));
     }
