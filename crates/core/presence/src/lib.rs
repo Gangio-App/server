@@ -7,10 +7,7 @@ use redis_kiss::{get_connection, AsyncCommands};
 use std::collections::HashSet;
 
 mod operations;
-use operations::{
-    __add_to_set_string, __add_to_set_u32, __delete_key, __get_set_members_as_string,
-    __get_set_size, __remove_from_set_string, __remove_from_set_u32,
-};
+use operations::{__delete_key, __get_set_members_as_string};
 
 pub static REGION_ID: Lazy<u16> = Lazy::new(|| {
     std::env::var("REGION_ID")
@@ -29,22 +26,38 @@ pub async fn create_session(user_id: &str, flags: u8) -> (bool, u32) {
     info!("Creating a presence session for {user_id} with flags {flags}");
 
     if let Ok(mut conn) = get_connection().await {
-        // Check whether this is the first session
-        let was_empty = __get_set_size(&mut conn, user_id).await == 0;
-
         // A session ID is comprised of random data and any flags ORed to the end
         let session_id = {
             let mut rng = rand::thread_rng();
             (rng.gen::<u32>() & !FLAG_BITS) | (flags as u32 & FLAG_BITS)
         };
 
-        // Add session to user's sessions and to the region
-        __add_to_set_u32(&mut conn, user_id, session_id).await;
-        __add_to_set_string(&mut conn, ONLINE_SET, user_id).await;
-        __add_to_set_string(&mut conn, &REGION_KEY, &format!("{user_id}:{session_id}")).await;
+        // A second device joining concurrently must not emit a second online event.
+        let result: Result<(usize,), _> = redis_kiss::redis::pipe()
+            .atomic()
+            .cmd("SCARD")
+            .arg(user_id)
+            .cmd("SADD")
+            .arg(user_id)
+            .arg(session_id)
+            .ignore()
+            .cmd("SADD")
+            .arg(ONLINE_SET)
+            .arg(user_id)
+            .ignore()
+            .cmd("SADD")
+            .arg(&*REGION_KEY)
+            .arg(format!("{user_id}:{session_id}"))
+            .ignore()
+            .query_async(&mut *conn)
+            .await;
+        let Ok((count,)) = result else {
+            warn!("Could not register presence session");
+            return (false, 0);
+        };
         info!("Created session for {user_id}, assigned them a session ID of {session_id}.");
 
-        (was_empty, session_id)
+        (count == 0, session_id)
     } else {
         // Fail through
         (false, 0)
@@ -61,23 +74,33 @@ async fn delete_session_internal(user_id: &str, session_id: u32, skip_region: bo
     info!("Deleting presence session for {user_id} with id {session_id}");
 
     if let Ok(mut conn) = get_connection().await {
-        // Remove the session
-        __remove_from_set_u32(&mut conn, user_id, session_id).await;
-
-        // Remove from the region
-        if !skip_region {
-            __remove_from_set_string(&mut conn, &REGION_KEY, &format!("{user_id}:{session_id}"))
-                .await;
-        }
-
-        // Return whether this was the last session
-        let is_empty = __get_set_size(&mut conn, user_id).await == 0;
-        if is_empty {
-            __remove_from_set_string(&mut conn, ONLINE_SET, user_id).await;
-            info!("User ID {} just went offline.", &user_id);
-        }
-
-        is_empty
+        // Check and remove atomically so a reconnect cannot lose its online flag.
+        let result: Result<bool, _> = redis_kiss::redis::cmd("EVAL")
+            .arg(
+                r#"
+                local removed = redis.call('SREM', KEYS[1], ARGV[1])
+                if ARGV[2] == '0' then
+                    redis.call('SREM', KEYS[3], KEYS[1] .. ':' .. ARGV[1])
+                end
+                if redis.call('SCARD', KEYS[1]) == 0 then
+                    redis.call('SREM', KEYS[2], KEYS[1])
+                    return removed
+                end
+                return 0
+            "#,
+            )
+            .arg(3)
+            .arg(user_id)
+            .arg(ONLINE_SET)
+            .arg(&*REGION_KEY)
+            .arg(session_id)
+            .arg(u8::from(skip_region))
+            .query_async(&mut *conn)
+            .await;
+        result.unwrap_or_else(|_| {
+            warn!("Could not remove presence session");
+            false
+        })
     } else {
         // Fail through
         false
@@ -147,14 +170,20 @@ pub async fn filter_online(user_ids: &'_ [String]) -> HashSet<String> {
     if user_ids.is_empty() {
         HashSet::new()
     } else if let Ok(mut conn) = get_connection().await {
-        let members: Vec<String> = conn.smembers(ONLINE_SET).await.unwrap_or_default();
-        let members: HashSet<&String> = members.iter().collect();
-        let user_ids: HashSet<&String> = user_ids.iter().collect();
-
-        members
-            .intersection(&user_ids)
-            .map(|x| x.to_string())
-            .collect()
+        let mut online = HashSet::new();
+        for batch in user_ids.chunks(512) {
+            let mut pipeline = redis_kiss::redis::pipe();
+            for id in batch {
+                pipeline.cmd("SISMEMBER").arg(ONLINE_SET).arg(id);
+            }
+            let present: Vec<bool> = pipeline.query_async(&mut *conn).await.unwrap_or_default();
+            for (id, is_present) in batch.iter().zip(present) {
+                if is_present {
+                    online.insert(id.clone());
+                }
+            }
+        }
+        online
     } else {
         HashSet::new()
     }
