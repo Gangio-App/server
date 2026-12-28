@@ -412,10 +412,37 @@ impl State {
                 event_id: Some(ulid::Ulid::new().to_string()),
             };
 
+            // Encode once per transition. Preserve the Redis wire format and
+            // event ID across server topics so subscribers can deduplicate it.
+            use redis_kiss::{PayloadType, REDIS_PAYLOAD_TYPE};
+            let payload = match *REDIS_PAYLOAD_TYPE {
+                PayloadType::Json => serde_json::to_vec(&event).ok(),
+                PayloadType::Bincode => bincode::serialize(&event).ok(),
+                PayloadType::Msgpack => rmp_serde::to_vec_named(&event).ok(),
+            };
+            if let (Some(bytes), Ok(mut conn)) = (payload, redis_kiss::get_connection().await) {
+                let mut topics = self.cache.servers.keys().cloned().collect::<Vec<_>>();
+                topics.push(self.cache.user_id.clone());
+                let mut topics = topics.into_iter().peekable();
+                while topics.peek().is_some() {
+                    let mut batch = redis_kiss::redis::pipe();
+                    for topic in topics.by_ref().take(128) {
+                        batch.cmd("PUBLISH").arg(topic).arg(&bytes).ignore();
+                    }
+                    let sent: std::result::Result<(), _> = batch.query_async(&mut *conn).await;
+                    if sent.is_err() {
+                        // Delivery is ambiguous on a transport error. Retry with
+                        // the same event id through the standard publisher.
+                        break;
+                    }
+                    if topics.peek().is_none() {
+                        return;
+                    }
+                }
+            }
             for server in self.cache.servers.keys() {
                 event.clone().p(server.clone()).await;
             }
-
             event.p(self.cache.user_id.clone()).await;
         }
     }
