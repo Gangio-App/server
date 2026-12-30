@@ -466,7 +466,7 @@ impl PushNotification {
             if let Some(avatar) = author.avatar() {
                 format!("{}/avatars/{}", config.hosts.autumn, avatar)
             } else {
-                format!("{}/users/{}/default_avatar", config.hosts.api, author.id())
+                format!("{}/users/{}/default_avatar?v=ghost1", config.hosts.api, author.id())
             }
         } else {
             format!("{}/assets/logo.png", config.hosts.app)
